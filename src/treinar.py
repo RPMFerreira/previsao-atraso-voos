@@ -8,6 +8,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import brier_score_loss, roc_auc_score
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.ensemble import HistGradientBoostingClassifier
 
 log = logging.getLogger(__name__)
 
@@ -29,8 +30,8 @@ def carregar() -> tuple[pd.DataFrame, pd.DataFrame]:
     validacao = df[df['conjunto'] == 'validacao']
     return treino, validacao
 
-# Prepara o Pipeline para o fit posterior.
-def montar_modelo() -> Pipeline:
+# Prepara o Pipeline de regressão logística para o fit posterior.
+def montar_modelo_rl() -> Pipeline:
     preparo = ColumnTransformer([
         ('cat', OneHotEncoder(handle_unknown='ignore'), CATEGORICAS), # Deixa as colunas categóricas em formato legível para a análise.
         ('num', StandardScaler(), NUMERICAS), # Escaloniza os voos por hora
@@ -38,6 +39,17 @@ def montar_modelo() -> Pipeline:
     return Pipeline([
         ('preparo', preparo),
         ('clf', LogisticRegression(max_iter=1000)),
+    ])
+
+# Prepara o Pipeline de gradient boosting para o fit posterior.
+def montar_modelo_gb() -> Pipeline:
+    preparo = ColumnTransformer([
+        ('cat', OneHotEncoder(handle_unknown='ignore', sparse_output=False), CATEGORICAS),
+        ('num', StandardScaler(), NUMERICAS),
+    ])
+    return Pipeline([
+        ('preparo', preparo),
+        ('clf', HistGradientBoostingClassifier(max_iter=200, learning_rate=0.1, random_state=42)),
     ])
 
 # Calcula e retorna AUC e Brier de treino e validação para comparação.
@@ -49,6 +61,16 @@ def avaliar(modelo: Pipeline, dados: pd.DataFrame, nome: str) -> tuple[float, fl
     brier = brier_score_loss(y, p)
     log.info('%-10s AUC=%.3f  Brier=%.5f', nome, auc, brier)
     return auc, brier
+
+def treinar_e_avaliar(nome: str, modelo: Pipeline, treino, validacao) -> None:
+    modelo.fit(treino[CATEGORICAS + NUMERICAS], treino[ALVO])
+    avaliar(modelo, treino, f'{nome} (treino)')
+    avaliar(modelo, validacao, f'{nome} (valid.)')
+
+    MODELOS.mkdir(exist_ok=True)
+    caminho = MODELOS / f'{nome}.joblib'
+    joblib.dump(modelo, caminho)
+    log.info('Modelo salvo em %s', caminho)
 
 # Traz algumas informações a respeito dos cálculos do modelo.
 def maiores_efeitos(modelo: Pipeline, n: int = 8) -> None:
@@ -62,18 +84,10 @@ def main() -> None:
     treino, validacao = carregar()
     log.info('Treino: %s linhas | Validação: %s linhas', f'{len(treino):,}', f'{len(validacao):,}')
 
-    modelo = montar_modelo()
-    modelo.fit(treino[CATEGORICAS + NUMERICAS], treino[ALVO])
-
-    maiores_efeitos(modelo)
-
     log.info('Referência (taxa por hora): AUC=0.616  Brier=0.13460')
-    avaliar(modelo, treino, 'treino')
-    avaliar(modelo, validacao, 'validacao')
 
-    MODELOS.mkdir(exist_ok=True)
-    joblib.dump(modelo, MODELOS / 'regressao_logistica.joblib')
-    log.info('Modelo salvo em %s', MODELOS / 'regressao_logistica.joblib')
+    treinar_e_avaliar('regressao_logistica', montar_modelo_rl(), treino, validacao)
+    treinar_e_avaliar('gradient_boosting', montar_modelo_gb(), treino, validacao)
 
 if __name__ == '__main__':
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')

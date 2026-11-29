@@ -147,7 +147,11 @@ Análise feita **somente com o treino (2023)**, restrito às 148 rotas seleciona
 | Linha de base: taxa por rota | 0,544 | 0,13788 |
 | Linha de base: taxa por hora | 0,616 | 0,13460 |
 | Regressão logística | 0,660 | 0,13175 |
-| Gradient boosting | – | – |
+| Gradient boosting (padrão, 200 árvores) | 0,669 | 0,13124 |
+
+### Escolha do modelo
+
+O gradient boosting obteve AUC de 0,733 no treino e 0,669 na validação, contra 0,683 e 0,660 da regressão logística. A diferença entre treino e validação é quase três vezes maior, o que indica sobreajuste aos dados de 2023. O ganho na validação (+0,009 de AUC) ficou abaixo do critério de +0,01 que adotei para trocar de modelo, e esse critério foi definido depois de ver o primeiro resultado do gradient boosting. A regressão logística foi mantida por ser mais simples, explicável e bem calibrada. Nenhuma configuração alternativa do gradient boosting foi testada.
 
 ### Calibração
 
