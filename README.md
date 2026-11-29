@@ -149,6 +149,14 @@ Análise feita **somente com o treino (2023)**, restrito às 148 rotas seleciona
 | Regressão logística | 0,660 | 0,13175 |
 | Gradient boosting | – | – |
 
+### Calibração
+
+![Curva de calibração da regressão logística](docs/figuras/calibracao_regressao.png)
+
+Na validação (2024), as probabilidades previstas ficam próximas das frequências observadas. Até cerca de 13% de risco previsto, a diferença é de menos de 1 ponto percentual. Acima de 15%, o modelo **superestima** o risco em 1 a 2,5 pontos percentuais (por exemplo, previsto 35,8%, observado 33,5%). A taxa geral de atraso é menor em 2024 do que em 2023 e a diferença é compatível com esse efeito, que não foi testado diretamente. No grupo de menor risco (4,1% previsto), o modelo **subestima** levemente (6,0% observado).
+
+Script: `python analysis/calibracao.py`.
+
 ### Como ler as métricas
 
 - **ROC-AUC:** probabilidade de o modelo atribuir risco maior a um voo que atrasou do que a um que não atrasou, escolhidos ao acaso. Vale 0,5 para um palpite sem informação e 1,0 para uma previsão perfeita.
