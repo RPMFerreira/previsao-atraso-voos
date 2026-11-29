@@ -182,8 +182,8 @@ Treina o modelo com os dados de 2023, avalia na validação (2024) e salva em `m
 
 ## Tecnologias
 
-- Em uso: Python · DuckDB · pytest · pandas · matplotlib · pyarrow
-- Planejadas: FastAPI · PostgreSQL · GitHub Actions · scikit-learn
+- Em uso: Python · DuckDB · pytest · pandas · matplotlib · pyarrow · scikit-learn
+- Planejadas: FastAPI · PostgreSQL · GitHub Actions 
 
 ## Roadmap
 
