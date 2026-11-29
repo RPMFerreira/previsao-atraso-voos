@@ -146,10 +146,39 @@ Análise feita **somente com o treino (2023)**, restrito às 148 rotas seleciona
 | Linha de base: taxa global | 0,500 | 0,13787 |
 | Linha de base: taxa por rota | 0,544 | 0,13788 |
 | Linha de base: taxa por hora | 0,616 | 0,13460 |
-| Regressão logística | – | – |
+| Regressão logística | 0,660 | 0,13175 |
 | Gradient boosting | – | – |
 
-Os modelos são treinados em 2023 e avaliados em 2024 nas 148 rotas selecionadas.
+### Como ler as métricas
+
+- **ROC-AUC:** probabilidade de o modelo atribuir risco maior a um voo que atrasou do que a um que não atrasou, escolhidos ao acaso. Vale 0,5 para um palpite sem informação e 1,0 para uma previsão perfeita.
+- **Brier score:** erro quadrático médio das probabilidades previstas. Quanto menor, melhor. Como o atraso de um voo individual tem muito de aleatório, as diferenças entre os modelos aparecem na terceira casa decimal.
+
+A acurácia não é usada, porque um modelo que sempre responde "não atrasa" já acertaria cerca de 84% dos voos.
+
+### O que os resultados mostram
+
+- A regressão logística supera a melhor linha de base (taxa de atraso por hora) nas duas métricas, o AUC sobe de 0,616 para 0,660, e o Brier cai de 0,13460 para 0,13175 (cerca de 2,1%).
+- A taxa de atraso por rota sozinha praticamente não melhora o erro das probabilidades (Brier 0,13788 contra 0,13787 da constante).
+- **Treino e validação ficam próximos** (AUC 0,683 e 0,660), o que indica que o modelo generaliza para o ano seguinte e não apenas decora 2023.
+- O ganho de Brier é modesto e isso é esperado, grande parte do atraso de um voo individual não é explicada por rota, horário e companhia (clima, cadeia de voos da aeronave e congestionamento não entram no modelo).
+- A comparação de Brier entre o treino e a validação não é válida porque a taxa de atraso muda de um ano para o outro. A comparação válida é entre modelos avaliados no mesmo conjunto.
+
+### O que a regressão logística aprendeu
+
+Os pesos do modelo confirmam a exploração (a hora de partida é a variável mais forte):
+
+- **Associados a menos atraso:** partidas entre 4h e 7h, maio, o aeroporto de Brasília (SBBR) e a companhia AZU.
+- **Associados a mais atraso:** partidas entre 14h e 19h e às 22h, e o mês de outubro.
+
+Os pesos indicam **associação**, e não causa, e não devem ser lidos como pontos percentuais.
+
+### Reprodução
+
+```bash
+python -m src.treinar
+```
+Treina o modelo com os dados de 2023, avalia na validação (2024) e salva em `models/` (pasta não versionada). O conjunto de teste (2025) **não foi usado** até esta etapa.
 
 ## Tecnologias
 

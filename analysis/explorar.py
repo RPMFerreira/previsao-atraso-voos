@@ -7,6 +7,8 @@ PARQUET = (RAIZ / 'data' / 'processed' / 'voos_selecionados.parquet').as_posix()
 FIGURAS = RAIZ / 'docs' / 'figuras'
 DIAS = {1: 'Seg', 2: 'Ter', 3: 'Qua', 4: 'Qui', 5: 'Sex', 6: 'Sab', 7: 'Dom'}
 
+# Calcula a porcentagem de atrasados separando por variável (hora_prevista, dia_semana, etc.)
+# Considera apenas as contagens maiores ou iguais a 1000 para fins de relevância estatística
 def taxa_por(coluna: str):
     return duckdb.sql(f"""
         SELECT {coluna} AS grupo, count(*) AS voos,
@@ -18,6 +20,7 @@ def taxa_por(coluna: str):
         ORDER BY {coluna}
     """).df()
 
+# Elabora o gráfico a partir da tabela gerada por taxa_por 
 def grafico_barras(df, titulo: str, arquivo: str, media: float) -> None:
     FIGURAS.mkdir(parents=True, exist_ok=True)
 
@@ -36,13 +39,14 @@ def grafico_barras(df, titulo: str, arquivo: str, media: float) -> None:
     plt.close(fig)
 
 if __name__ == '__main__':
+    # Calcula a média para ser inserida nos gráficos
     media = duckdb.sql(f"""
         SELECT avg(atrasado) * 100 FROM '{PARQUET}' WHERE conjunto = 'treino'
         """).fetchall()[0][0]
-    
+    # Gera as tabelas e respectivos gráficos
     for coluna in ['hora_prevista', 'dia_semana', 'mes', 'empresa', 'origem']:
         df = taxa_por(coluna)
-        if coluna == 'dia_semana':
+        if coluna == 'dia_semana': # transforma dias da semana de números para nomes
             df['grupo'] = df['grupo'].map(DIAS)
         print(df.to_string(index=False))
         grafico_barras(df, f'Taxa de atraso por {coluna} (treino, 2023)',
