@@ -139,8 +139,6 @@ Análise feita **somente com o treino (2023)**, restrito às 148 rotas seleciona
 
 ## Resultados
 
-*Em construção.*
-
 | Modelo | ROC-AUC | Brier score |
 |---|---|---|
 | Linha de base: taxa global | 0,500 | 0,13787 |
@@ -192,6 +190,21 @@ python -m src.treinar
 ```
 Treina o modelo com os dados de 2023, avalia na validação (2024) e salva em `models/` (pasta não versionada). O conjunto de teste (2025) **não foi usado** até esta etapa.
 
+### Avaliação final (teste, 2025)
+
+Executada **uma única vez** com o modelo escolhido na validação (regressão logística treinada em 2023). O resultado está registrado em `docs/resultado_teste.json`. O gradient boosting não foi avaliado no teste.
+
+| Previsão | ROC-AUC | Brier score |
+|---|---|---|
+| Linha de base: taxa global | 0,500 | 0,12942 |
+| Linha de base: taxa por rota | 0,569 | 0,12858 |
+| Linha de base: taxa por hora | 0,613 | 0,12674 |
+| **Regressão logística** | **0,655** | **0,12495** |
+
+Dois anos depois do treino, o modelo ainda supera a melhor previsão simples (AUC +0,042 e Brier cerca de 1,4% menor). O AUC caiu apenas 0,005 em relação à validação. O Brier do teste não é comparável ao da validação porque a taxa de atraso é diferente em cada ano, as comparações válidas são entre as linhas da mesma tabela.
+
+Reprodução: `python analysis/avaliar_teste.py`.
+
 ## Tecnologias
 
 - Em uso: Python · DuckDB · pytest · pandas · matplotlib · pyarrow · scikit-learn
@@ -202,7 +215,7 @@ Treina o modelo com os dados de 2023, avalia na validação (2024) e salva em `m
 - [x] Download automatizado dos dados (com validação e testes)
 - [x] Limpeza dos dados e criação do alvo
 - [x] Análise exploratória e linha de base
-- [ ] Modelagem e avaliação
+- [x] Modelagem e avaliação
 - [ ] Banco de dados PostgreSQL
 - [ ] API REST (FastAPI)
 - [ ] Testes automatizados e CI
