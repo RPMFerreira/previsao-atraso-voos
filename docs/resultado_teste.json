@@ -1,0 +1,22 @@
+{
+  "data": "2026-11-29",
+  "voos": 403594,
+  "resultados": {
+    "constante": {
+      "auc": 0.5,
+      "brier": 0.12942
+    },
+    "taxa_por_rota": {
+      "auc": 0.5685,
+      "brier": 0.12858
+    },
+    "taxa_por_hora": {
+      "auc": 0.6129,
+      "brier": 0.12674
+    },
+    "regressao_logistica": {
+      "auc": 0.6547,
+      "brier": 0.12495
+    }
+  }
+}
