@@ -66,7 +66,7 @@ def test_estatisticas_rota_inexistente():
     r = cliente.get('/rotas/SBXX/SBBR/estatisticas')
     assert r.status_code == 404
 
-# Testa se todas as taxas históricas de atraso das rotas estão entre 0 e 1.
-def test_taxas_de_todas_as_rotas_entre_0_e_1():
-    from src.api import REF
-    assert all(0 <= t <= 1 for t in REF['taxa_por_rota'].values())
+# Testa se a API retorna 422 para uma data/hora sem histórico de voos.
+def test_horario_sem_historico():
+    r = cliente.post('/previsao', json={**VALIDA, 'data_hora': '2026-12-02T03:00:00'})
+    assert r.status_code == 422

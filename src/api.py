@@ -1,7 +1,9 @@
 import json
 import sys
+import os
 from datetime import datetime
 from pathlib import Path
+from functools import lru_cache
 
 import joblib
 import pandas as pd
@@ -13,12 +15,19 @@ sys.path.append(str(RAIZ))
 
 from src.treinar import CATEGORICAS, NUMERICAS  # noqa: E402
 
-
-MODELO = joblib.load(RAIZ / 'models' / 'regressao_logistica.joblib')
-with open(RAIZ / 'models' / 'referencias.json', encoding='utf-8') as f:
-    REF = json.load(f)
+def pasta_modelos() -> Path:
+    return Path(os.environ.get('MODELOS_DIR', RAIZ / 'models'))
 
 app = FastAPI(title='Previsão de atraso de voos')
+
+@lru_cache(maxsize=1)
+def modelo():
+    return joblib.load(pasta_modelos() / 'regressao_logistica.joblib')
+
+@lru_cache(maxsize=1)
+def referencias():
+    with open(pasta_modelos() / 'referencias.json', encoding='utf-8') as f:
+        return json.load(f)
 
 
 class Consulta(BaseModel):
@@ -43,21 +52,21 @@ def saude():
 @app.get('/rotas/{origem}/{destino}/estatisticas')
 def estatisticas_rota(origem: str, destino: str):
     rota = f'{origem.strip().upper()}-{destino.strip().upper()}'
-    if rota not in REF['rotas_validas']:
+    if rota not in referencias()['rotas_validas']:
         raise HTTPException(status_code=404, detail='Rota inválida.')
     return {
         'rota': rota,
-        'taxa_historica': REF['taxa_por_rota'][rota],
-        'companhias': REF['companhias_por_rota'][rota],
+        'taxa_historica': referencias()['taxa_por_rota'][rota],
+        'companhias': referencias()['companhias_por_rota'][rota],
         'aviso': 'Estatísticas baseadas em dados históricos de 2023, não é garantia.',
     }
 
 
 # Busca a mediana da combinação nas referências, ou a mediana de reserva caso não encontre com dia da semana.
 def buscar_voos_na_hora(origem: str, dia: int, hora: int) -> float | None:
-    valor = REF['voos_na_hora'].get(f'{origem}|{dia}|{hora}')
+    valor = referencias()['voos_na_hora'].get(f'{origem}|{dia}|{hora}')
     if valor is None:
-        valor = REF['voos_na_hora_reserva'].get(f'{origem}|{hora}')
+        valor = referencias()['voos_na_hora_reserva'].get(f'{origem}|{hora}')
     return valor
 
 
@@ -68,10 +77,10 @@ def prever(consulta: Consulta):
     empresa = consulta.empresa.strip().upper()
     # Passa para o formato usado nas referências.
     rota = f'{origem}-{destino}'
-    if rota not in REF['rotas_validas']:
+    if rota not in referencias()['rotas_validas']:
         raise HTTPException(status_code=404, detail='Rota inválida.')
 
-    if empresa not in REF['companhias_por_rota'][rota]:
+    if empresa not in referencias()['companhias_por_rota'][rota]:
         raise HTTPException(status_code=422, detail='Companhia aérea inválida para a rota.')
 
     # Extrai dia da semana, hora e mês da data/hora fornecida.
@@ -93,11 +102,11 @@ def prever(consulta: Consulta):
         'voos_na_hora': voos_na_hora
     }])
 
-    p = MODELO.predict_proba(linha[CATEGORICAS + NUMERICAS])[0, 1]
+    p = modelo().predict_proba(linha[CATEGORICAS + NUMERICAS])[0, 1]
 
     return Previsao(
         probabilidade_atraso=round(float(p), 4),
-        taxa_historica_rota=REF['taxa_por_rota'][rota],
+        taxa_historica_rota=referencias()['taxa_por_rota'][rota],
         voos_na_hora_usado=voos_na_hora,
         aviso='Estimativa estatística baseada em dados históricos de 2023. Não é garantia. ' \
         'O modelo usa só hora, dia da semana e mês, e não distingue o ano, então datas passadas são aceitas, mas não têm significado histórico.'
