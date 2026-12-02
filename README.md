@@ -1,4 +1,5 @@
 # Previsão de atraso de voos no Brasil
+[![Testes](https://github.com/RPMFerreira/previsao-atraso-voos/actions/workflows/testes.yml/badge.svg)](https://github.com/RPMFerreira/previsao-atraso-voos/actions/workflows/testes.yml)
 
 Estimativa da probabilidade de atraso de voos domésticos a partir de dados públicos da ANAC, com avaliação rigorosa do modelo, API REST e, futuramente, um agente que explica o resultado em linguagem simples.
 
@@ -218,7 +219,7 @@ Reprodução: `python analysis/avaliar_teste.py`.
 - [x] Modelagem e avaliação
 - [ ] Banco de dados PostgreSQL
 - [x] API REST (FastAPI)
-- [ ] Testes automatizados e CI
+- [x] Testes automatizados e CI
 - [ ] Agente conversacional (opcional)
 
 ## Como rodar
