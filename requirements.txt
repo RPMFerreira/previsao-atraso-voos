@@ -7,3 +7,4 @@ uvicorn
 pytest
 requests
 pyarrow
+httpx

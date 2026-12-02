@@ -40,6 +40,18 @@ class Previsao(BaseModel):
 def saude():
     return {'status': 'ok'}
 
+@app.get('/rotas/{origem}/{destino}/estatisticas')
+def estatisticas_rota(origem: str, destino: str):
+    rota = f'{origem.strip().upper()}-{destino.strip().upper()}'
+    if rota not in REF['rotas_validas']:
+        raise HTTPException(status_code=404, detail='Rota inválida.')
+    return {
+        'rota': rota,
+        'taxa_historica': REF['taxa_por_rota'][rota],
+        'companhias': REF['companhias_por_rota'][rota],
+        'aviso': 'Estatísticas baseadas em dados históricos de 2023, não é garantia.',
+    }
+
 
 # Busca a mediana da combinação nas referências, ou a mediana de reserva caso não encontre com dia da semana.
 def buscar_voos_na_hora(origem: str, dia: int, hora: int) -> float | None:
@@ -67,7 +79,7 @@ def prever(consulta: Consulta):
     hora = consulta.data_hora.hour
     mes = consulta.data_hora.month
 
-    voos_na_hora = buscar_voos_na_hora(consulta.origem, dia, hora)
+    voos_na_hora = buscar_voos_na_hora(origem, dia, hora)
     if voos_na_hora is None:
         raise HTTPException(status_code=422, detail='Não há dados de voos para a origem e hora fornecidas.')
 
@@ -87,5 +99,6 @@ def prever(consulta: Consulta):
         probabilidade_atraso=round(float(p), 4),
         taxa_historica_rota=REF['taxa_por_rota'][rota],
         voos_na_hora_usado=voos_na_hora,
-        aviso='Estimativa estatística baseada em dados históricos de 2023. Não é garantia.'
+        aviso='Estimativa estatística baseada em dados históricos de 2023. Não é garantia. ' \
+        'O modelo usa só hora, dia da semana e mês, e não distingue o ano, então datas passadas são aceitas, mas não têm significado histórico.'
     )
