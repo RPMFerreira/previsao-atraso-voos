@@ -207,8 +207,8 @@ Reprodução: `python analysis/avaliar_teste.py`.
 
 ## Tecnologias
 
-- Em uso: Python · DuckDB · pytest · pandas · matplotlib · pyarrow · scikit-learn
-- Planejadas: FastAPI · PostgreSQL · GitHub Actions 
+- Em uso: Python · DuckDB · pytest · pandas · matplotlib · pyarrow · scikit-learn · FastAPI · httpx
+- Planejadas: PostgreSQL · GitHub Actions 
 
 ## Roadmap
 
@@ -217,7 +217,7 @@ Reprodução: `python analysis/avaliar_teste.py`.
 - [x] Análise exploratória e linha de base
 - [x] Modelagem e avaliação
 - [ ] Banco de dados PostgreSQL
-- [ ] API REST (FastAPI)
+- [x] API REST (FastAPI)
 - [ ] Testes automatizados e CI
 - [ ] Agente conversacional (opcional)
 
@@ -284,7 +284,35 @@ python analysis/explorar.py            # tabelas e gráficos (salvos em docs/fig
 python analysis/linha_de_base.py       # linha de base: ROC-AUC e Brier Score
 ```
 
-### 4. Testes
+### 4. API
+
+Serviço em FastAPI que carrega o modelo (regressão logística treinada com dados de 2023) e devolve a probabilidade de atraso de um voo.
+
+```bash
+python -m src.treinar              # gera models/regressao_logistica.joblib
+python -m src.gerar_referencias    # gera models/referencias.json
+uvicorn src.api:app --reload       # sobe a API em http://127.0.0.1:8000
+```
+A documentação interativa fica em `http://127.0.0.1:8000/docs`.
+
+| Endpoint | O que faz |
+|---|---|
+| `GET /saude` | Verifica se a API está no ar |
+| `POST /previsao` | Recebe origem, destino, companhia e data/hora de partida e devolve a probabilidade de atraso |
+| `GET /rotas/{origem}/{destino}/estatisticas` | Devolve a taxa histórica de atraso e as companhias da rota |
+
+Exemplo de pedido (`POST /previsao`):
+```json
+{"origem": "SBBE", "destino": "SBBR", "empresa": "GLO", "data_hora": "2026-12-02T09:00:00"}
+```
+Exemplo de resposta (os valores dependem do modelo):
+```json
+{"probabilidade_atraso": 0.1926, "taxa_historica_rota": 0.1392, "voos_na_hora_usado": 1, "aviso": "..."}
+```
+
+Respostas de erro: `404` para rota fora das 148 selecionadas, `422` para companhia que não opera a rota, data inválida ou horário sem histórico no aeroporto.
+
+### 5. Testes
 
 ```bash
 pytest
@@ -323,6 +351,13 @@ data/                dados (não versionados)
 - **O padrão mensal vem de um único ano de treino.** Se a sazonalidade mudar, o modelo não acompanha.
 - **O atraso de um voo individual tem muito de aleatório.** Por isso, espera-se que os ganhos de Brier Score sejam pequenos em qualquer modelo, e o AUC é o melhor indicador do que foi aprendido.
 - **Não entram variáveis de clima, feriados, congestionamento em tempo real nem a cadeia de voos** (um atraso anterior da mesma aeronave), que provavelmente explicam boa parte dos atrasos.
+
+### API
+- Só cobre as 148 rotas entre os 16 aeroportos selecionados.
+- A variável `voos_na_hora` não é conhecida por quem consulta, então a API usa o **valor típico** (mediana de 2023) do aeroporto, dia da semana e hora. Horários sem histórico são recusados.
+- Envie o **horário local de partida, sem fuso**. A API usa a hora como escrita.
+- O modelo usa só hora, dia da semana e mês, e não o ano, então datas passadas são aceitas, mas não têm significado histórico.
+- Os testes automáticos dependem dos arquivos de `models/`, gerados a partir dos dados da ANAC.
 
 ## Aviso
 
