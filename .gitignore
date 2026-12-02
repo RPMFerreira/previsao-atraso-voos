@@ -222,6 +222,9 @@ __marimo__/
 # Dados (grandes, baixados da ANAC)
 data/
 
+# Modelos treinados
+models/
+
 # Segredos
 .env
 *.env

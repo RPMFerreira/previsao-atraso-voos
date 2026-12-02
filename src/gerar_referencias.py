@@ -40,7 +40,7 @@ def main() -> None:
     # Calcula a taxa de atraso por rota
     taxa_por_rota = {
         rota: round(float(taxa), 4)
-        for rota, taxa in treino.groupby('rota')['voos_na_hora'].mean().items()
+        for rota, taxa in treino.groupby('rota')['atrasado'].mean().items()
     }
 
     # Calcula a taxa global de atraso e grava todas as referências em um arquivo JSON
