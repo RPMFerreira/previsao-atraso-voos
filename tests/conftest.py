@@ -47,6 +47,7 @@ def artefatos_de_teste(tmp_path, monkeypatch):
         json.dump(referencias, f)
 
     monkeypatch.setenv('MODELOS_DIR', str(pasta))
+    monkeypatch.delenv('DATABASE_URL', raising=False) 
     api.modelo.cache_clear()
     api.referencias.cache_clear()
     yield

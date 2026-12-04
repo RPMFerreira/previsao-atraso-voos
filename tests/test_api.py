@@ -70,3 +70,8 @@ def test_estatisticas_rota_inexistente():
 def test_horario_sem_historico():
     r = cliente.post('/previsao', json={**VALIDA, 'data_hora': '2026-12-02T03:00:00'})
     assert r.status_code == 422
+
+# Testa se a API retorna 503 quando não há banco de dados configurado.
+def test_historico_sem_banco():
+    r = cliente.get('/previsoes')
+    assert r.status_code == 503
