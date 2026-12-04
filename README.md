@@ -117,7 +117,7 @@ Análise feita **somente com o treino (2023)**, restrito às 148 rotas seleciona
    - Por mês: o menor valor é maio (10,5%) e o maior é outubro (24,6%), seguido de novembro (22,1%) e dezembro (21,0%).
    - Por dia da semana: quinta (20,5%) e sexta (20,9%) têm mais atrasos, e sábado (12,7%) tem menos.
 3. **Aeroporto e companhia também diferem.**
-   - Entre os aeroportos de origem, Guarulhos (SBGR, 22,1%) e Congonhas (SBSP, 20,0%) ficam acima da média, e Brasília (SBBR, 8%) fica bem abaixo.
+   - Entre os aeroportos de origem, Guarulhos (SBGR, 22,1%) e Congonhas (SBSP, 20,0%) ficam acima da média, e Brasília (SBBR, 11,8%) fica bem abaixo.
    - Entre as companhias, GLO tem 20,3%, TAM 17,2% e AZU 14,4%.
 
 ![Taxa de atraso por hora prevista](docs/figuras/taxa_hora_prevista.png)
@@ -140,6 +140,7 @@ Análise feita **somente com o treino (2023)**, restrito às 148 rotas seleciona
 
 ## Resultados
 
+Avaliação na validação (2024) com modelos treinados em 2023 nas 148 rotas.
 | Modelo | ROC-AUC | Brier score |
 |---|---|---|
 | Linha de base: taxa global | 0,500 | 0,13787 |
@@ -165,7 +166,7 @@ Script: `python analysis/calibracao.py`.
 - **ROC-AUC:** probabilidade de o modelo atribuir risco maior a um voo que atrasou do que a um que não atrasou, escolhidos ao acaso. Vale 0,5 para um palpite sem informação e 1,0 para uma previsão perfeita.
 - **Brier score:** erro quadrático médio das probabilidades previstas. Quanto menor, melhor. Como o atraso de um voo individual tem muito de aleatório, as diferenças entre os modelos aparecem na terceira casa decimal.
 
-A acurácia não é usada, porque um modelo que sempre responde "não atrasa" já acertaria cerca de 84% dos voos.
+A acurácia não é usada, porque um modelo que sempre responde "não atrasa" já acertaria cerca de 83,5% dos voos.
 
 ### O que os resultados mostram
 
@@ -204,12 +205,12 @@ Executada **uma única vez** com o modelo escolhido na validação (regressão l
 
 Dois anos depois do treino, o modelo ainda supera a melhor previsão simples (AUC +0,042 e Brier cerca de 1,4% menor). O AUC caiu apenas 0,005 em relação à validação. O Brier do teste não é comparável ao da validação porque a taxa de atraso é diferente em cada ano, as comparações válidas são entre as linhas da mesma tabela.
 
-Reprodução: `python analysis/avaliar_teste.py`.
+O script recusa a execução se `docs/resultado_teste.json` já existir (garantia de que o teste final foi feito uma única vez). Para reproduzir, apague esse arquivo e execute `python analysis/avaliar_teste.py` com `CONJUNTO = 'teste'`.
 
 ## Tecnologias
 
-- Em uso: Python · DuckDB · pytest · pandas · matplotlib · pyarrow · scikit-learn · FastAPI · httpx
-- Planejadas: PostgreSQL · GitHub Actions 
+- Em uso: Python · DuckDB · pytest · pandas · matplotlib · pyarrow · scikit-learn · FastAPI · httpx · PostgreSQL · GitHub Actions
+- Planejadas: agente conversacional (LLM)
 
 ## Roadmap
 
@@ -217,7 +218,7 @@ Reprodução: `python analysis/avaliar_teste.py`.
 - [x] Limpeza dos dados e criação do alvo
 - [x] Análise exploratória e linha de base
 - [x] Modelagem e avaliação
-- [ ] Banco de dados PostgreSQL
+- [x] Banco de dados PostgreSQL
 - [x] API REST (FastAPI)
 - [x] Testes automatizados e CI
 - [ ] Agente conversacional (opcional)
@@ -283,6 +284,8 @@ A execução mostra no terminal a contagem de linhas depois de cada regra. O pri
 python analysis/taxa_por_conjunto.py   # taxa de atraso por conjunto
 python analysis/explorar.py            # tabelas e gráficos (salvos em docs/figuras/)
 python analysis/linha_de_base.py       # linha de base: ROC-AUC e Brier Score
+python analysis/calibracao.py          # gera o gráfico de calibração
+python analysis/avaliar_teste.py       # conjunto treino-teste: ROC-AUC e Brier Score
 ```
 
 ### 4. API
@@ -301,6 +304,7 @@ A documentação interativa fica em `http://127.0.0.1:8000/docs`.
 | `GET /saude` | Verifica se a API está no ar |
 | `POST /previsao` | Recebe origem, destino, companhia e data/hora de partida e devolve a probabilidade de atraso |
 | `GET /rotas/{origem}/{destino}/estatisticas` | Devolve a taxa histórica de atraso e as companhias da rota |
+| `GET /previsoes?limite=20` | Lista as últimas previsões registradas (máximo de 100). Responde `503` se o banco não estiver configurado ou estiver indisponível |
 
 Exemplo de pedido (`POST /previsao`):
 ```json
@@ -313,7 +317,41 @@ Exemplo de resposta (os valores dependem do modelo):
 
 Respostas de erro: `404` para rota fora das 148 selecionadas, `422` para companhia que não opera a rota, data inválida ou horário sem histórico no aeroporto.
 
-### 5. Testes
+### 5. Banco de dados
+
+A API registra cada previsão numa tabela PostgreSQL (`previsoes`) hospedada no plano gratuito do Neon. O registro é **opcional**: sem a variável `DATABASE_URL`, a API funciona normalmente e apenas não grava nada.
+
+| Coluna | Tipo | Conteúdo |
+|---|---|---|
+| `id` | BIGSERIAL (chave primária) | Identificador gerado pelo banco |
+| `criado_em` | TIMESTAMPTZ | Momento da consulta (UTC) gerado pelo banco |
+| `origem`, `destino`, `empresa` | TEXT | Dados da consulta |
+| `data_hora_partida` | TIMESTAMP | Horário informado, sem fuso |
+| `probabilidade` | NUMERIC(5,4) | Probabilidade devolvida (o banco recusa valores fora de 0 a 1) |
+| `taxa_historica_rota` | NUMERIC(5,4) | Taxa histórica da rota devolvida na resposta |
+| `voos_na_hora_usado` | NUMERIC(8,2) | Valor típico de voos na hora usado pelo modelo |
+| `versao_modelo` | TEXT | Nome do modelo que respondeu |
+
+Índices: por rota (`origem`, `destino`) e por `criado_em`.
+
+**Decisões de projeto**
+- A gravação acontece **depois** da resposta (tarefa em segundo plano). Se o banco falhar, a previsão é entregue mesmo assim e o erro é registrado no log da aplicação. O log de uso é secundário e não pode derrubar o serviço.
+- As consultas ao banco usam parâmetros (`%s`), nunca texto montado à mão, para evitar injeção de SQL.
+- A tabela **não guarda dados pessoais**: só os parâmetros do voo consultado.
+- Os limites (`CHECK`) do banco funcionam como segunda barreira contra probabilidades impossíveis.
+
+**Configuração**
+
+Crie um arquivo `.env` na raiz (ele está no `.gitignore` e **nunca** deve ser versionado):
+```
+DATABASE_URL=postgresql://usuario:senha@servidor/banco?sslmode=require
+```
+Depois, crie a tabela uma vez:
+```bash
+python -m src.db
+```
+
+### 6. Testes
 
 ```bash
 pytest
@@ -322,11 +360,12 @@ pytest
 ### Estrutura do repositório
 
 ```
-src/                 download e preparação dos dados
-analysis/            exploração e linha de base
-tests/               testes automatizados (pytest)
+src/                 pipeline de dados, treino, API e acesso ao banco
+analysis/            exploração, linha de base, calibração, avaliação final
+tests/               testes automáticos (pytest)
 docs/figuras/        gráficos usados neste README
-data/                dados (não versionados)
+.github/workflows/   integração contínua
+data/, models/       dados e artefatos (não versionados)
 ```
 
 ## Limitações
@@ -353,12 +392,17 @@ data/                dados (não versionados)
 - **O atraso de um voo individual tem muito de aleatório.** Por isso, espera-se que os ganhos de Brier Score sejam pequenos em qualquer modelo, e o AUC é o melhor indicador do que foi aprendido.
 - **Não entram variáveis de clima, feriados, congestionamento em tempo real nem a cadeia de voos** (um atraso anterior da mesma aeronave), que provavelmente explicam boa parte dos atrasos.
 
-### API
+### Banco e API
 - Só cobre as 148 rotas entre os 16 aeroportos selecionados.
 - A variável `voos_na_hora` não é conhecida por quem consulta, então a API usa o **valor típico** (mediana de 2023) do aeroporto, dia da semana e hora. Horários sem histórico são recusados.
 - Envie o **horário local de partida, sem fuso**. A API usa a hora como escrita.
 - O modelo usa só hora, dia da semana e mês, e não o ano, então datas passadas são aceitas, mas não têm significado histórico.
-- Os testes automáticos dependem dos arquivos de `models/`, gerados a partir dos dados da ANAC.
+- **Os testes automáticos da API usam um modelo e referências fictícios** (fixture em `tests/conftest.py`): no CI eles verificam a lógica (validações, códigos de status, normalização), e não a qualidade do modelo real. A verificação com os artefatos reais roda só localmente.
+- **`GET /previsoes` não tem autenticação** e expõe o histórico de todas as consultas. Como a tabela não guarda dados pessoais o risco é pequeno, mas o endpoint deve ser protegido ou removido antes de publicar a API na internet.
+- **O registro é "melhor esforço":** se o banco estiver indisponível, a previsão é entregue e a gravação é perdida (sem nova tentativa).
+- **Sem controle de versões do esquema** (migrações): a tabela é criada por um único comando.
+- **Os testes automáticos do CI não usam o banco.** A integração com o PostgreSQL só é verificada localmente.
+- **No plano gratuito, o banco desliga após um período sem uso**, então a primeira gravação ou leitura depois de uma pausa pode demorar mais. *(Comportamento descrito na documentação do provedor, não medido neste projeto.)*
 
 ## Aviso
 
